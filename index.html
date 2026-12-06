@@ -32,6 +32,11 @@
   <!-- ================= HERO — carrousel photos ================= -->
   <section class="hero" id="accueil">
     <div class="hero-track" id="heroTrack"></div>
+    <div class="hero-overlay">
+      <h1 id="heroTitle">Le P'Tea Goû'Thé</h1>
+      <p id="heroTagline">Salon de thé &amp; pâtisserie</p>
+      <a class="hero-cta" href="#carte">Découvrir la carte</a>
+    </div>
     <button class="hero-arrow prev" id="heroPrev" aria-label="Photo précédente">‹</button>
     <button class="hero-arrow next" id="heroNext" aria-label="Photo suivante">›</button>
     <div class="hero-dots" id="heroDots"></div>
@@ -172,6 +177,12 @@
   </section>
 
   <footer class="bottom">© <span id="year"></span> <span id="footerName">Le Petit Goûter</span></footer>
+
+  <!-- Barre d'actions rapide (mobile uniquement) -->
+  <div class="mobile-bar">
+    <a id="barCall" href="#">Appeler</a>
+    <a id="barRoute" href="#" target="_blank" rel="noopener">Itinéraire</a>
+  </div>
 
   <script src="js/config.js"></script>
   <script src="js/main.js" defer></script>

@@ -153,7 +153,14 @@ function renderStaticContent() {
 
   if (b.tagline) {
     document.getElementById("bookSubtitle").textContent = b.tagline;
+    document.getElementById("heroTagline").textContent = b.tagline;
   }
+  document.getElementById("heroTitle").textContent = b.name;
+
+  // Barre d'actions mobile
+  document.getElementById("barCall").href = `tel:${phoneNum.replace(/\s+/g, "")}`;
+  document.getElementById("barRoute").href =
+    `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(CONFIG.maps.query || b.address)}`;
 }
 
 // ---------------------------------------------------------------
@@ -487,6 +494,7 @@ async function renderMenu() {
                   </div>
                   ${it.desc ? `<span class="desc">${escapeHtml(it.desc)}</span>` : ""}
                 </div>
+                ${it.price ? `<span class="leader"></span>` : ""}
                 <div class="price">${escapeHtml(it.price)}</div>
               </div>`).join("")}
           </div>
@@ -543,12 +551,33 @@ function wireBookInteractions() {
     bookPages.classList.add("flipping");
   }
 
+  // Sur téléphone, la couverture se retourne (animation CSS) avant d'afficher les pages.
+  // Sur ordinateur tout est géré en CSS dès que la classe "cover" change.
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const isPhoneBook = () => window.matchMedia("(max-width: 760px)").matches && !reduceMotion.matches;
+
   function openBook() {
-    book.classList.remove("cover");
+    if (!book.classList.contains("cover")) return;
+    if (isPhoneBook()) {
+      if (bookCover.classList.contains("flipping-out")) return;
+      bookCover.classList.add("flipping-out");
+      setTimeout(() => {
+        book.classList.remove("cover");
+        bookCover.classList.remove("flipping-out");
+      }, 540);
+    } else {
+      book.classList.remove("cover");
+    }
   }
   function closeBook() {
     book.classList.add("cover");
     showSommaire();
+    if (isPhoneBook()) {
+      // le livre ouvert est bien plus haut que la couverture : on recadre sur la carte
+      document.getElementById("carte").scrollIntoView({ behavior: "smooth", block: "start" });
+      book.classList.add("just-closed");
+      setTimeout(() => book.classList.remove("just-closed"), 600);
+    }
   }
 
   if (bookCover) {
