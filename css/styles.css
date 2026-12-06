@@ -590,7 +590,9 @@ footer.bottom{text-align:center;padding:26px 0;font-size:13px;color:var(--brown-
   .book{--page-h:560px;--page-h:clamp(460px, calc(100svh - 170px), 620px);}
   .page-left{display:block;flex:none;height:var(--page-h) !important;}
   .book-cover{aspect-ratio:auto;height:var(--page-h);}
-  .sommaire, .cat-page{height:100%;display:flex;flex-direction:column;overflow:hidden;}
+  .sommaire, .cat-page{height:100%;flex-direction:column;overflow:hidden;}
+  .sommaire{display:flex;}
+  .cat-page{display:none;}
   .cat-page.active{display:flex;}
   .sommaire.hidden{display:none;}
   .sommaire > *, .cat-page > *{flex-shrink:0;}
