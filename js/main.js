@@ -284,6 +284,26 @@ function setupHeroCarousel(slideCount) {
     goToSlide(currentIndex());
     resumeAutoplay();
   }
+  // Au doigt : un balayage nettement horizontal change de photo, sinon la page défile normalement
+  let touchX = 0, touchY = 0, touching = false;
+  track.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse") return;
+    touching = true;
+    touchX = e.clientX;
+    touchY = e.clientY;
+  });
+  track.addEventListener("pointerup", (e) => {
+    if (!touching) return;
+    touching = false;
+    const dx = e.clientX - touchX;
+    const dy = e.clientY - touchY;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      goToSlide(currentIndex() + (dx < 0 ? 1 : -1));
+      resumeAutoplay();
+    }
+  });
+  track.addEventListener("pointercancel", () => { touching = false; });
+
   track.addEventListener("pointerup", endDrag);
   track.addEventListener("pointerleave", endDrag);
   track.addEventListener("pointercancel", endDrag);
@@ -539,26 +559,109 @@ async function renderMenu() {
 function wireBookInteractions() {
   const book = document.getElementById("bookEl");
   const bookCover = document.getElementById("bookCover");
-  const closeBtn = document.getElementById("closeBtn");
+  const coverBack = document.getElementById("coverBack");
+  const leaf = document.getElementById("pageLeaf");
   const sommaireView = document.getElementById("sommaireView");
   const idleArt = document.getElementById("idleArt");
+  const catHost = document.getElementById("catPagesHost");
+  const photoHost = document.getElementById("photoPagesHost");
 
-  const bookPages = document.getElementById("bookPages");
-  function triggerFlipShadow() {
-    if (!bookPages) return;
-    bookPages.classList.remove("flipping");
-    void bookPages.offsetWidth; // force le redémarrage de l'animation CSS
-    bookPages.classList.add("flipping");
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const isDesktop = () => window.matchMedia("(min-width: 761px)").matches;
+  const animated3D = () => isDesktop() && !reduceMotion.matches;       // vrai livre à deux pages
+  const isPhoneBook = () => !isDesktop() && !reduceMotion.matches;     // couverture qui se retourne
+
+  const COVER_MS = 1000; // ouverture / fermeture de la couverture
+  const TURN_MS = 800;   // tour d'une page
+  const EASE = "cubic-bezier(0.45, 0.05, 0.2, 1)";
+
+  let current = null; // catégorie affichée, null = sommaire
+  let busy = false;
+
+  // ---- Quelle page se trouve à gauche / à droite pour un état donné ----
+  const leftNode = (cat) => (cat ? catHost.querySelector(`.cat-page[data-cat="${cat}"]`) : sommaireView);
+  const rightNode = (cat) =>
+    photoHost.querySelector(`:scope > .photo-page[data-photos="${cat || "sommaire"}"]`) || idleArt;
+
+  function applyLeft(cat) {
+    sommaireView.classList.toggle("hidden", cat !== null);
+    catHost.querySelectorAll(".cat-page").forEach((p) => p.classList.toggle("active", p.dataset.cat === cat));
+  }
+  function applyRight(cat) {
+    const node = rightNode(cat);
+    idleArt.classList.toggle("hidden", node !== idleArt);
+    photoHost.querySelectorAll(":scope > .photo-page").forEach((p) => p.classList.toggle("active", p === node));
+  }
+  function setPages(cat) {
+    applyLeft(cat);
+    applyRight(cat);
+    current = cat;
   }
 
-  // Sur téléphone, la couverture se retourne (animation CSS) avant d'afficher les pages.
-  // Sur ordinateur tout est géré en CSS dès que la classe "cover" change.
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const isPhoneBook = () => window.matchMedia("(max-width: 760px)").matches && !reduceMotion.matches;
+  // ---- Copie d'une page, posée sur une face de la feuille qui tourne ----
+  function faceFrom(node, side) {
+    const face = document.createElement("div");
+    face.className = `leaf-face page ${side === "left" ? "page-left" : "page-right"}`;
+    const copy = node.cloneNode(true);
+    copy.removeAttribute("id");
+    copy.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+    copy.classList.remove("hidden");
+    copy.classList.add("active");
+    if (node === idleArt) copy.classList.add("idle-clone");
+    face.appendChild(copy);
+    return face;
+  }
 
+  // ---- Tourner une feuille : la page de droite passe à gauche (aller), ou l'inverse (retour) ----
+  function turnTo(target) {
+    const from = current;
+    const forward = target !== null; // on s'enfonce dans une catégorie ; le retour au sommaire revient en arrière
+
+    const front = faceFrom(rightNode(forward ? from : target), "right");
+    const back = faceFrom(leftNode(forward ? target : from), "left");
+    back.classList.add("leaf-back");
+    leaf.replaceChildren(front, back);
+
+    leaf.style.transition = "none";
+    leaf.style.transform = forward ? "rotateY(0deg)" : "rotateY(-180deg)";
+    leaf.classList.add("on");
+
+    // ce que la feuille recouvre au départ peut changer tout de suite, le reste au milieu du tour
+    if (forward) applyRight(target);
+    else applyLeft(target);
+
+    void leaf.offsetWidth; // valide la position de départ avant d'animer
+    leaf.style.transition = `transform ${TURN_MS}ms ${EASE}`;
+    leaf.style.transform = forward ? "rotateY(-180deg)" : "rotateY(0deg)";
+
+    busy = true;
+    setTimeout(() => (forward ? applyLeft(target) : applyRight(target)), TURN_MS / 2);
+    setTimeout(() => {
+      current = target;
+      leaf.classList.remove("on");
+      leaf.replaceChildren();
+      busy = false;
+    }, TURN_MS + 30);
+  }
+
+  function goTo(cat) {
+    if (busy || cat === current) return;
+    if (animated3D()) turnTo(cat);
+    else setPages(cat);
+  }
+
+  // ---- Ouvrir / fermer la couverture ----
   function openBook() {
-    if (!book.classList.contains("cover")) return;
-    if (isPhoneBook()) {
+    if (busy || !book.classList.contains("cover")) return;
+    if (animated3D()) {
+      busy = true;
+      // le verso de la couverture est la page de gauche (le sommaire)
+      coverBack.replaceChildren(faceFrom(sommaireView, "left"));
+      book.classList.add("pre-open"); // la vraie page de gauche attend que la couverture se pose dessus
+      book.classList.remove("cover");
+      setTimeout(() => book.classList.remove("pre-open"), COVER_MS / 2);
+      setTimeout(() => (busy = false), COVER_MS);
+    } else if (isPhoneBook()) {
       if (bookCover.classList.contains("flipping-out")) return;
       bookCover.classList.add("flipping-out");
       setTimeout(() => {
@@ -569,24 +672,33 @@ function wireBookInteractions() {
       book.classList.remove("cover");
     }
   }
+
   function closeBook() {
-    book.classList.add("cover");
-    showSommaire();
-    if (isPhoneBook()) {
-      // le livre ouvert est bien plus haut que la couverture : on recadre sur la carte
-      document.getElementById("carte").scrollIntoView({ behavior: "smooth", block: "start" });
-      book.classList.add("just-closed");
-      setTimeout(() => book.classList.remove("just-closed"), 600);
+    if (busy || book.classList.contains("cover")) return;
+    if (animated3D()) {
+      busy = true;
+      // la couverture emporte avec elle la page de gauche actuelle
+      coverBack.replaceChildren(faceFrom(leftNode(current), "left"));
+      book.classList.add("closing");
+      book.classList.add("cover");
+      setTimeout(() => {
+        setPages(null); // le livre se rouvrira sur le sommaire
+        book.classList.remove("closing");
+        busy = false;
+      }, COVER_MS + 60);
+    } else {
+      setPages(null);
+      book.classList.add("cover");
+      if (isPhoneBook()) {
+        // le livre ouvert est bien plus haut que la couverture : on recadre sur la carte
+        document.getElementById("carte").scrollIntoView({ behavior: "smooth", block: "start" });
+        book.classList.add("just-closed");
+        setTimeout(() => book.classList.remove("just-closed"), 600);
+      }
     }
   }
 
-  if (bookCover) {
-    bookCover.addEventListener("click", openBook);
-  }
-
-  if (closeBtn) {
-    closeBtn.addEventListener("click", closeBook);
-  }
+  if (bookCover) bookCover.addEventListener("click", openBook);
 
   const closeCorner = document.getElementById("closeCorner");
   if (closeCorner) {
@@ -598,43 +710,11 @@ function wireBookInteractions() {
 
   document.getElementById("sommaireList").addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-cat]");
-    if (btn) showCategory(btn.dataset.cat);
+    if (btn) goTo(btn.dataset.cat);
   });
-  document.getElementById("catPagesHost").addEventListener("click", (e) => {
-    if (e.target.closest(".back")) showSommaire();
+  catHost.addEventListener("click", (e) => {
+    if (e.target.closest(".back")) goTo(null);
   });
-
-  function showCategory(cat) {
-    sommaireView.classList.add("hidden");
-    document.querySelectorAll(".cat-page").forEach((p) => p.classList.toggle("active", p.dataset.cat === cat));
-
-    const hasPhotos = document.querySelector(`.photo-page[data-photos="${cat}"]`);
-    idleArt.classList.toggle("hidden", Boolean(hasPhotos));
-
-    document.querySelectorAll(".photo-page").forEach((p) => {
-      // Toggle active only on non-inline photo pages (which carry the data-photos attribute)
-      if (p.dataset.photos) {
-        p.classList.toggle("active", p.dataset.photos === cat);
-      }
-    });
-  }
-
-  function showSommaire() {
-    sommaireView.classList.remove("hidden");
-    document.querySelectorAll(".cat-page").forEach((p) => p.classList.remove("active"));
-
-    const sommairePhotos = document.querySelector('.photo-page[data-photos="sommaire"]');
-    idleArt.classList.toggle("hidden", Boolean(sommairePhotos));
-    if (sommairePhotos) {
-      sommairePhotos.classList.add("active");
-    }
-
-    document.querySelectorAll(".photo-page").forEach((p) => {
-      if (p.dataset.photos && p !== sommairePhotos) {
-        p.classList.remove("active");
-      }
-    });
-  }
 }
 
 // ---------------------------------------------------------------

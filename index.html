@@ -52,10 +52,14 @@
     <div class="book-stage">
       <div class="book cover" id="bookEl">
 
-        <div class="book-cover" id="bookCover">
-          <img id="bookCoverImg" src="" alt="" style="display:none;">
-          <h2>La Carte</h2>
-          <p id="bookSubtitle">Nos thés, pâtisseries maison & douceurs</p>
+        <!-- Couverture : pivote sur le dos du livre. Au verso, la page de gauche (sommaire) -->
+        <div class="cover-leaf" id="coverLeaf">
+          <div class="book-cover" id="bookCover">
+            <img id="bookCoverImg" src="" alt="" style="display:none;">
+            <h2>La Carte</h2>
+            <p id="bookSubtitle">Nos thés, pâtisseries maison & douceurs</p>
+          </div>
+          <div class="cover-back" id="coverBack" aria-hidden="true"></div>
         </div>
 
         <div class="book-pages" id="bookPages">
@@ -69,6 +73,8 @@
               <div class="sommaire-note" id="sommaireNote">Formule : 1 salé + 1 sucré 13,90 €</div>
             </div>
             <div id="catPagesHost"></div>
+            <!-- Coin corné à gauche : on referme un livre par la couverture, côté gauche -->
+            <div class="page-close-corner" id="closeCorner" title="Refermer le livre"></div>
           </div>
 
           <!-- PAGE DROITE -->
@@ -79,10 +85,12 @@
               </svg>
             </div>
             <div id="photoPagesHost"></div>
-            <div class="page-close-corner" id="closeCorner" title="Refermer le livre"></div>
           </div>
 
         </div>
+
+        <!-- Feuille qui se tourne lors d'un changement de page (rempli par main.js) -->
+        <div class="leaf" id="pageLeaf" aria-hidden="true"></div>
       </div>
     </div>
   </section>

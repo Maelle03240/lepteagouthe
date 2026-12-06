@@ -40,8 +40,11 @@ nav a:hover::after{width:100%;}
 /* ===== HERO — carrousel photos ===== */
 .hero{position:relative;height:90vh;min-height:680px;overflow:hidden;background:var(--cream-deep);padding:0;}
 .hero-track{
-  display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;
-  scroll-behavior:smooth;-webkit-overflow-scrolling:touch;cursor:grab;
+  display:flex;height:100%;overflow-x:hidden;scroll-snap-type:x mandatory;
+  scroll-behavior:smooth;cursor:grab;
+  /* le doigt (ou le pavé tactile) fait toujours défiler la page ; le glissement
+     horizontal est géré en JavaScript, pour ne plus "accrocher" la photo */
+  touch-action:pan-y;overscroll-behavior:contain;
   scrollbar-width:none;
 }
 .hero-track::-webkit-scrollbar{display:none;}
@@ -72,12 +75,11 @@ h2.title{font-size:clamp(30px,4vw,44px);font-style:italic;font-weight:400;color:
 
 /* ===== LIVRE INTERACTIF ===== */
 .book-section{background:var(--cream-deep);}
-.book-stage{max-width:1020px;margin:60px auto 0;perspective:2400px;}
+.book-stage{max-width:1020px;margin:60px auto 0;}
 .book{
   position:relative;aspect-ratio:16/10;background:var(--brown);
   border-radius:6px;box-shadow:0 40px 80px rgba(91,58,41,0.35);
   display:flex;
-  transform-style: preserve-3d;
 }
 .book-cover{
   position:absolute;inset:0;z-index:5;
@@ -151,34 +153,64 @@ h2.title{font-size:clamp(30px,4vw,44px);font-style:italic;font-weight:400;color:
 
 .book-pages{position:absolute;inset:0;display:flex;opacity:1;pointer-events:auto;}
 
-/* ===== Ouverture / fermeture de la couverture =====
-   Ordinateur : la couverture pivote vraiment sur sa charnière (bord gauche),
-   les pages restent en place dessous et s'éclairent au fur et à mesure.
-   Téléphone : la couverture se retourne comme une page (voir main.js). */
-@media (min-width: 761px) {
-  .book-stage{ perspective:3600px; }
-  /* les pages sont rognées aux coins arrondis du livre (la couverture, elle, peut déborder en pivotant) */
-  .book-pages{ border-radius:6px; overflow:hidden; z-index:1; }
-  /* ombre portée par la couverture : s'estompe quand elle s'écarte */
-  .book-pages::after{
-    content:''; position:absolute; inset:0; z-index:20; pointer-events:none;
-    background:linear-gradient(90deg, rgba(35,20,12,.6) 0%, rgba(35,20,12,.2) 70%, rgba(35,20,12,.06) 100%);
-    opacity:0; transition:opacity 1.1s ease;
-  }
-  .book.cover .book-pages{ pointer-events:none; }
-  .book.cover .book-pages::after{ opacity:1; }
+/* ===== Ouverture / fermeture du livre =====
+   Ordinateur : vrai livre à deux pages. Fermé, on ne voit que la couverture (moitié droite).
+   La couverture pivote sur le dos du livre (milieu) et vient se poser à gauche : son verso
+   est la page de gauche. Ensuite, chaque changement de page tourne une feuille de la droite
+   vers la gauche (et inversement pour revenir). Voir wireBookInteractions() dans main.js.
+   Téléphone : une seule page à la fois, la couverture se retourne (voir plus bas). */
+.cover-leaf{ display:contents; }
+.cover-back, #pageLeaf{ display:none; }
 
-  .book-cover{
-    border-radius:6px; transform-origin:left center; backface-visibility:hidden;
-    transition:transform 1.1s cubic-bezier(0.45,0.05,0.2,1), visibility 0s linear 1.1s;
+@media (min-width: 761px) {
+  .book{
+    perspective:3600px;
+    transition:transform 1s cubic-bezier(0.45,0.05,0.2,1), background-color .6s ease, box-shadow .6s ease;
   }
-  .book.cover .book-cover{
-    transform:rotateY(0deg); visibility:visible; pointer-events:auto;
-    transition:transform 1.1s cubic-bezier(0.45,0.05,0.2,1), visibility 0s;
+  /* fermé : le livre se recentre sur sa couverture */
+  .book.cover{ transform:translateX(-25%); background-color:transparent; box-shadow:none; }
+
+  .book-pages{ border-radius:6px; overflow:hidden; z-index:1; transition:visibility 0s; }
+  .book.cover .book-pages{ visibility:hidden; pointer-events:none; transition:visibility 0s linear 1s; }
+  /* la page de gauche n'existe qu'une fois la couverture posée dessus */
+  .book.pre-open .page-left, .book.closing .page-left{ visibility:hidden; }
+
+  .cover-leaf{
+    display:block; position:absolute; top:0; bottom:0; left:50%; width:50%; z-index:7;
+    transform-origin:left center; transform-style:preserve-3d;
+    transform:rotateY(-180deg); visibility:hidden; pointer-events:none;
+    transition:transform 1s cubic-bezier(0.45,0.05,0.2,1), visibility 0s linear 1s;
   }
-  .book:not(.cover) .book-cover{
-    transform:rotateY(-90deg); visibility:hidden; pointer-events:none;
+  .book.cover .cover-leaf{
+    transform:none; visibility:visible; pointer-events:auto;
+    transition:transform 1s cubic-bezier(0.45,0.05,0.2,1), visibility 0s;
   }
+  .cover-leaf .book-cover{
+    border-radius:0 8px 8px 0; backface-visibility:hidden;
+    box-shadow:0 30px 60px rgba(91,58,41,0.35), inset 6px 0 12px -6px rgba(0,0,0,0.4);
+  }
+  .cover-back{
+    display:block; position:absolute; inset:0; transform:rotateY(180deg);
+    backface-visibility:hidden; background:var(--paper); border-radius:8px 0 0 8px; overflow:hidden;
+  }
+
+  /* feuille qui se tourne entre deux pages */
+  #pageLeaf{
+    position:absolute; top:0; bottom:0; left:50%; width:50%; z-index:6; pointer-events:none;
+    transform-origin:left center; transform-style:preserve-3d;
+  }
+  #pageLeaf.on{ display:block; }
+  .leaf-face.page{ position:absolute; inset:0; flex:none; backface-visibility:hidden; }
+  .leaf-face.leaf-back{ transform:rotateY(180deg); }
+  /* léger dégradé pour donner du volume pendant le tour */
+  .leaf-face::after{
+    content:''; position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(90deg, rgba(60,36,22,0.16), rgba(60,36,22,0) 45%);
+  }
+  .leaf-face.leaf-back::after{ background:linear-gradient(270deg, rgba(60,36,22,0.16), rgba(60,36,22,0) 45%); }
+
+  /* sans animation 3D : une page à la fois, affichée par simple bascule */
+  .cat-page:not(.active), #photoPagesHost > .photo-page:not(.active){ display:none; }
 }
 @media (max-width: 760px) {
   .book{ overflow:hidden; }
@@ -193,29 +225,18 @@ h2.title{font-size:clamp(30px,4vw,44px);font-style:italic;font-weight:400;color:
 @keyframes coverOpen{ to{ transform:rotateY(-90deg); } }
 @keyframes coverClose{ from{ transform:rotateY(-90deg); } to{ transform:rotateY(0deg); } }
 @media (prefers-reduced-motion: reduce){
-  .book-cover, .book-pages::after{ transition-duration:.01s !important; transition-delay:0s !important; }
+  .book, .cover-leaf, .book-pages{ transition-duration:.01s !important; transition-delay:0s !important; }
   .book-cover.flipping-out, .book.just-closed .book-cover{ animation:none; }
 }
 .page{flex:1;background:var(--paper);position:relative;padding:40px 44px;overflow:hidden;}
 .page-left{border-right:1px solid var(--line);box-shadow:inset -10px 0 20px -14px rgba(91,58,41,0.25);}
 .page-right{box-shadow:inset 10px 0 20px -14px rgba(91,58,41,0.25);}
 
-/* Sommaire / catégorie ET idle-art / photos : la double page se tourne ensemble */
-.sommaire, .cat-page, #idleArt, #photoPagesHost > .photo-page{ position:absolute; inset:40px 44px; }
-.cat-page{ display:flex; flex-direction:column; }
-.photo-page{ display:grid; }
-@media (min-width: 761px){
-  .page-left, .page-right{ perspective:1200px; }
-  .sommaire, .cat-page, #idleArt, #photoPagesHost > .photo-page{
-    transition: transform .55s cubic-bezier(0.25,1,0.5,1), opacity .35s ease;
-    transform-origin: left center;
-    backface-visibility: hidden;
-  }
-  .sommaire, #idleArt{ transform:rotateY(0deg); opacity:1; }
-  .sommaire.hidden, #idleArt.hidden{ transform:rotateY(-100deg); opacity:0; pointer-events:none; }
-  .cat-page, #photoPagesHost > .photo-page{ transform:rotateY(100deg); opacity:0; pointer-events:none; }
-  .cat-page.active, #photoPagesHost > .photo-page.active{ transform:rotateY(0deg); opacity:1; pointer-events:auto; }
-}
+/* Sommaire / catégorie ET idle-art / photos (et leurs copies sur la feuille qui tourne) */
+.sommaire, .cat-page, #idleArt, #photoPagesHost > .photo-page, .leaf-face > *{ position:absolute; inset:40px 44px; }
+.cat-page, .leaf-face > .cat-page{ display:flex; flex-direction:column; }
+.photo-page, .leaf-face > .photo-page{ display:grid; }
+.leaf-face > .idle-clone{ display:flex; }
 @media (max-width: 760px){
   /* Sur mobile pas de superposition en absolu : chaque page prend sa place
      dans le flux normal, sinon le contenu était coupé par la hauteur fixe
@@ -243,7 +264,8 @@ h2.title{font-size:clamp(30px,4vw,44px);font-style:italic;font-weight:400;color:
 .page-close-corner {
   position: absolute;
   bottom: 0;
-  right: 0;
+  left: 0;
+  transform: scaleX(-1); /* coin replié en bas à gauche : c'est de ce côté qu'on referme un livre */
   width: 45px;
   height: 45px;
   z-index: 10;
@@ -346,10 +368,10 @@ h2.title{font-size:clamp(30px,4vw,44px);font-style:italic;font-weight:400;color:
   padding:1px 8px;border-radius:10px;border:1px solid var(--sage);color:var(--sage);
 }
 
-#idleArt{display:flex;align-items:center;justify-content:center;flex-direction:column;color:var(--brown-soft);text-align:center;background-size:cover;background-position:center;}
-#idleArt svg{width:120px;opacity:0.5;margin-bottom:18px;}
-#idleArt.has-photo svg{display:none;}
-#idleArt.has-photo p{color:#fff;text-shadow:0 2px 8px rgba(0,0,0,0.4);}
+#idleArt, .idle-clone{display:flex;align-items:center;justify-content:center;flex-direction:column;color:var(--brown-soft);text-align:center;background-size:cover;background-position:center;}
+#idleArt svg, .idle-clone svg{width:120px;opacity:0.5;margin-bottom:18px;}
+#idleArt.has-photo svg, .idle-clone.has-photo svg{display:none;}
+#idleArt.has-photo p, .idle-clone.has-photo p{color:#fff;text-shadow:0 2px 8px rgba(0,0,0,0.4);}
 .photo-page{gap:6px;}
 .photo-page.grid-1{grid-template-columns:1fr;grid-template-rows:1fr;}
 .photo-page.grid-2{grid-template-columns:1fr 1fr;grid-template-rows:1fr;}
