@@ -40,7 +40,7 @@ nav a:hover::after{width:100%;}
 /* ===== HERO — carrousel photos ===== */
 .hero{position:relative;height:90vh;min-height:680px;overflow:hidden;background:var(--cream-deep);padding:0;}
 .hero-track{
-  display:flex;height:100%;overflow-x:hidden;scroll-snap-type:x mandatory;
+  display:flex;height:100%;overflow:hidden;scroll-snap-type:x mandatory;
   scroll-behavior:smooth;cursor:grab;
   /* le doigt (ou le pavé tactile) fait toujours défiler la page ; le glissement
      horizontal est géré en JavaScript, pour ne plus "accrocher" la photo */
@@ -49,7 +49,7 @@ nav a:hover::after{width:100%;}
 }
 .hero-track::-webkit-scrollbar{display:none;}
 .hero-track.dragging{cursor:grabbing;scroll-behavior:auto;}
-.hero-slide{position:relative;flex:0 0 100%;scroll-snap-align:start;height:100%;display:flex;align-items:flex-end;padding:44px;}
+.hero-slide{position:relative;overflow:hidden;flex:0 0 100%;scroll-snap-align:start;height:100%;display:flex;align-items:flex-end;padding:44px;}
 .hero-slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;pointer-events:none;user-select:none;}
 .hero-slide.placeholder{background:linear-gradient(180deg, rgba(91,58,41,0.05), rgba(91,58,41,0.55)), radial-gradient(ellipse at 30% 30%, #E3B9BA, transparent 55%), radial-gradient(ellipse at 75% 65%, #C9A66B, transparent 55%), linear-gradient(135deg, #F2E9DA, #E7D6B3);}
 .hero-slide .scrim{position:absolute;inset:0;background:linear-gradient(180deg, rgba(91,58,41,0.02), rgba(91,58,41,0.55));z-index:1;}
@@ -545,4 +545,27 @@ footer.bottom{text-align:center;padding:26px 0;font-size:13px;color:var(--brown-
   .hero-overlay p{font-size:17px;margin-bottom:20px;}
   .hero-cta{white-space:nowrap;padding:11px 24px;font-size:13px;letter-spacing:0.1em;}
   .mobile-bar a{font-size:14px;letter-spacing:0.05em;}
+}
+
+/* ===== Livre sur téléphone : une seule page par catégorie, photos en bandeau au-dessus de la liste ===== */
+.cat-strip{display:none;}
+@media (max-width: 760px){
+  .page-right{display:none;}
+  .cat-strip{
+    display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;
+    margin:0 -24px 16px;padding:0 24px;scroll-padding:0 24px;scrollbar-width:none;overscroll-behavior-x:contain;
+  }
+  .cat-strip::-webkit-scrollbar{display:none;}
+  .strip-ph{
+    position:relative;flex:0 0 74%;height:150px;border-radius:4px;scroll-snap-align:start;
+    background-size:cover;background-position:center;background-color:#d8c3a3;
+    display:flex;align-items:flex-end;padding:10px;overflow:hidden;
+  }
+  .strip-ph::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg, transparent 50%, rgba(91,58,41,0.55));}
+  .strip-ph span{position:relative;z-index:1;color:#fff;font-family:'Fraunces',serif;font-style:italic;font-size:13px;text-shadow:0 2px 8px rgba(0,0,0,0.4);}
+  .cat-strip.single .strip-ph{flex-basis:100%;}
+  /* catégorie en photos seulement (ex. porcelaine) : grille de vignettes */
+  .cat-strip-grid{display:grid;grid-template-columns:1fr 1fr;overflow:visible;margin:0 0 8px;padding:0;}
+  .cat-strip-grid .strip-ph{height:auto;aspect-ratio:1/1;}
+  .cat-items .photo-page{display:none !important;}
 }

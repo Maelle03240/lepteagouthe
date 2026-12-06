@@ -325,6 +325,14 @@ function setupHeroCarousel(slideCount) {
 // La carte (livre) — catégories & plats depuis le Google Sheet,
 // photos depuis les sous-dossiers Drive du même nom
 // ---------------------------------------------------------------
+// Bandeau de photos affiché seulement sur téléphone (une seule page par catégorie)
+function mobileStrip(imgs, asGrid) {
+  if (!imgs.length) return "";
+  const cls = `cat-strip${asGrid ? " cat-strip-grid" : ""}${imgs.length === 1 ? " single" : ""}`;
+  return `<div class="${cls}">${imgs.map((img) => `
+    <div class="strip-ph" style="background-image:url('${thumbUrl(img.id, 700)}')"><span>${escapeHtml(prettify(img.name))}</span></div>`).join("")}</div>`;
+}
+
 async function renderMenu() {
   const sommaireList = document.getElementById("sommaireList");
   const catHost = document.getElementById("catPagesHost");
@@ -412,11 +420,13 @@ async function renderMenu() {
   const photoHtml = [];
 
   // Rendu de la page de photos du sommaire (photo_sommaire) sur la page de droite
+  let sommaireStrip = "";
   const sommaireFolderId = menuFolderMap.get("photosommaire") || menuFolderMap.get("sommaire");
   if (sommaireFolderId) {
     try {
       const imgs = (await driveListImages(sommaireFolderId)).slice(0, 4);
       if (imgs.length) {
+        sommaireStrip = mobileStrip(imgs, false);
         photoHtml.push(`
           <div class="photo-page active grid-${imgs.length}" data-photos="sommaire">
             ${imgs.map((img, i) => `
@@ -467,6 +477,7 @@ async function renderMenu() {
           <div class="cat-page" data-cat="${slug}">
             <button class="back">← Sommaire</button>
             <h3>${escapeHtml(cat.label)}</h3>
+            ${mobileStrip(imgs, true)}
             <div class="cat-items" style="height: calc(100% - 60px); overflow: hidden; padding-bottom: 5px;">
               ${leftImgs.length ? `
                 <div class="photo-page active grid-${leftImgs.length}" style="display:grid; height:100%; gap:6px;">
@@ -504,6 +515,7 @@ async function renderMenu() {
         <div class="cat-page" data-cat="${slug}">
           <button class="back">← Sommaire</button>
           <h3>${escapeHtml(cat.label)}</h3>
+          <!--strip-->
           <div class="cat-items">
             ${cat.items.map((it) => `
               <div class="cat-item">
@@ -526,6 +538,7 @@ async function renderMenu() {
         try {
           const imgs = (await driveListImages(folderId)).slice(0, 4);
           if (imgs.length) {
+            catPageHtml = catPageHtml.replace("<!--strip-->", mobileStrip(imgs, false));
             photoPageHtml = `
               <div class="photo-page grid-${imgs.length}" data-photos="${slug}">
                 ${imgs.map((img, i) => `
@@ -540,7 +553,7 @@ async function renderMenu() {
       }
     }
 
-    return { catPageHtml, photoPageHtml };
+    return { catPageHtml: catPageHtml.replace("<!--strip-->", ""), photoPageHtml };
   }));
 
   categoryPages.forEach(({ catPageHtml, photoPageHtml }) => {
@@ -549,6 +562,7 @@ async function renderMenu() {
   });
 
   sommaireList.innerHTML = sommaireHtml.join("");
+  if (sommaireStrip) document.querySelector("#sommaireView h3").insertAdjacentHTML("afterend", sommaireStrip);
   catHost.innerHTML = catHtml.join("");
   photoHost.innerHTML = photoHtml.join("");
 }
