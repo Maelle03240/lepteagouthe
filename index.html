@@ -192,6 +192,18 @@
     <a id="barRoute" href="#" target="_blank" rel="noopener">Itinéraire</a>
   </div>
 
+  <!-- Confirmation avant d'appeler ou d'ouvrir l'itinéraire (rempli par main.js) -->
+  <div class="confirm" id="confirmBox" hidden>
+    <div class="confirm-card" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <p class="confirm-title" id="confirmTitle"></p>
+      <p class="confirm-detail" id="confirmDetail"></p>
+      <div class="confirm-actions">
+        <button type="button" class="confirm-cancel" id="confirmCancel">Annuler</button>
+        <button type="button" class="confirm-ok" id="confirmOk">Continuer</button>
+      </div>
+    </div>
+  </div>
+
   <script src="js/config.js"></script>
   <script src="js/main.js" defer></script>
 </body>

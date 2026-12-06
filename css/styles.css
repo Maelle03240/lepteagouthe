@@ -585,13 +585,38 @@ footer.bottom{text-align:center;padding:26px 0;font-size:13px;color:var(--brown-
   .cat-item .name{font-size:16.5px;}
   .cat-item .desc{font-size:12.5px;}
 
-  /* Toutes les pages ont la même taille ; si le contenu est plus long, la page défile à l'intérieur */
-  .page-left{
-    display:block;flex:none;
-    height:560px !important;
-    height:clamp(460px, calc(100svh - 170px), 620px) !important;
-  }
-  .sommaire, .cat-page{height:100%;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;}
-  .cat-page > *{flex-shrink:0;}
-  .cat-page .back{display:block;position:sticky;top:0;z-index:2;background:var(--paper);padding:2px 0 6px;}
+  /* Toutes les pages ont la même taille, couverture fermée comprise.
+     Le titre et les photos restent en place ; seule la liste défile. */
+  .book{--page-h:560px;--page-h:clamp(460px, calc(100svh - 170px), 620px);}
+  .page-left{display:block;flex:none;height:var(--page-h) !important;}
+  .book-cover{aspect-ratio:auto;height:var(--page-h);}
+  .sommaire, .cat-page{height:100%;display:flex;flex-direction:column;overflow:hidden;}
+  .cat-page.active{display:flex;}
+  .sommaire.hidden{display:none;}
+  .sommaire > *, .cat-page > *{flex-shrink:0;}
+  .sommaire-list{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;}
+  .sommaire-list button{box-sizing:border-box;}
+  .cat-items{flex:1 1 auto !important;min-height:0;height:auto !important;overflow-y:auto !important;overflow-x:hidden;-webkit-overflow-scrolling:touch;}
+  .cat-page.photo-only .cat-items{display:none;}
+  .cat-page.photo-only .cat-strip-grid{flex:1 1 auto;min-height:0;overflow-y:auto;align-content:start;}
 }
+
+/* ===== Confirmation avant d'appeler / d'ouvrir l'itinéraire ===== */
+.confirm{position:fixed;inset:0;z-index:200;background:rgba(40,24,16,0.5);display:flex;align-items:flex-end;justify-content:center;}
+.confirm[hidden]{display:none;}
+.confirm-card{
+  width:100%;max-width:420px;background:var(--cream);border-radius:18px 18px 0 0;
+  padding:24px 22px calc(22px + env(safe-area-inset-bottom));text-align:center;
+  animation:confirmUp .25s cubic-bezier(0.25,1,0.5,1);
+}
+.confirm-title{font-family:'Fraunces',serif;font-style:italic;font-size:22px;color:var(--brown);margin-bottom:6px;}
+.confirm-detail{font-size:18px;color:var(--brown-soft);margin-bottom:20px;}
+.confirm-actions{display:flex;gap:10px;}
+.confirm-actions button{
+  flex:1;padding:13px 10px;border-radius:26px;font-size:15px;letter-spacing:0.06em;text-transform:uppercase;
+  border:1px solid var(--brown);cursor:pointer;font-family:inherit;
+}
+.confirm-cancel{background:transparent;color:var(--brown);}
+.confirm-ok{background:var(--brown);color:var(--cream);}
+@keyframes confirmUp{from{transform:translateY(40px);opacity:0;}to{transform:none;opacity:1;}}
+@media (min-width: 801px){ .confirm{align-items:center;} .confirm-card{border-radius:18px;} }

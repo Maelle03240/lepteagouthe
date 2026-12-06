@@ -474,7 +474,7 @@ async function renderMenu() {
 
         // Page gauche (normalement le texte, ici une grille de photos)
         catPageHtml = `
-          <div class="cat-page" data-cat="${slug}">
+          <div class="cat-page photo-only" data-cat="${slug}">
             <button class="back">← Sommaire</button>
             <h3>${escapeHtml(cat.label)}</h3>
             ${mobileStrip(imgs, true)}
@@ -732,6 +732,62 @@ function wireBookInteractions() {
 }
 
 // ---------------------------------------------------------------
+// Barre « Appeler / Itinéraire » : demande confirmation avant d'ouvrir
+// ---------------------------------------------------------------
+function wireMobileBar() {
+  const box = document.getElementById("confirmBox");
+  if (!box) return;
+  const title = document.getElementById("confirmTitle");
+  const detail = document.getElementById("confirmDetail");
+  const okBtn = document.getElementById("confirmOk");
+  const cancelBtn = document.getElementById("confirmCancel");
+  let onConfirm = null;
+
+  function close() {
+    box.hidden = true;
+    onConfirm = null;
+  }
+  function ask({ question, info, okLabel, action }) {
+    title.textContent = question;
+    detail.textContent = info || "";
+    okBtn.textContent = okLabel;
+    onConfirm = action;
+    box.hidden = false;
+    okBtn.focus();
+  }
+
+  document.getElementById("barCall").addEventListener("click", (e) => {
+    e.preventDefault();
+    const link = e.currentTarget;
+    ask({
+      question: "Appeler le salon ?",
+      info: document.getElementById("phoneText").textContent.trim(),
+      okLabel: "Appeler",
+      action: () => { window.location.href = link.href; },
+    });
+  });
+  document.getElementById("barRoute").addEventListener("click", (e) => {
+    e.preventDefault();
+    const link = e.currentTarget;
+    ask({
+      question: "Ouvrir l'itinéraire ?",
+      info: document.getElementById("addressLine").textContent.trim(),
+      okLabel: "Ouvrir Google Maps",
+      action: () => { window.open(link.href, "_blank", "noopener"); },
+    });
+  });
+
+  okBtn.addEventListener("click", () => {
+    const action = onConfirm;
+    close();
+    if (action) action();
+  });
+  cancelBtn.addEventListener("click", close);
+  box.addEventListener("click", (e) => { if (e.target === box) close(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !box.hidden) close(); });
+}
+
+// ---------------------------------------------------------------
 // Navigation mobile
 // ---------------------------------------------------------------
 function wireMobileNav() {
@@ -748,6 +804,7 @@ document.addEventListener("DOMContentLoaded", () => {
   renderStaticContent();
   wireBookInteractions();
   wireMobileNav();
+  wireMobileBar();
   renderHero();
   renderMenu();
 });
